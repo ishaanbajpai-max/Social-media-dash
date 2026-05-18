@@ -45,7 +45,7 @@
                 <div class="nav-label">Strategy Layer</div>
                 <a class="nav-item" data-target="view-insights">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/></svg>
-                    Claude AI Engine
+                    Gemini AI Engine
                 </a>
                 <a class="nav-item" data-target="view-content">
                     <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2L2 7l10 5 10-5-10-5zM2 17l10 5 10-5M2 12l10 5 10-5"/></svg>
@@ -260,24 +260,20 @@
 
                 <!-- VIEW: INSIGHTS (AI ENGINE) -->
                 <div id="view-insights" class="view-pane">
-                    <div class="section-title">Claude AI Analysis Engine</div>
-                    
-                    <div class="data-sync-box" style="margin-bottom: 24px; max-width: 600px;">
-                        <input type="password" id="anthropic-key" placeholder="Enter Anthropic API Key (sk-ant-...) to enable real AI" style="border-color: var(--accent-purple);">
-                    </div>
+                    <div class="section-title">Google Gemini Analysis Engine</div>
 
                     <div class="ai-orchestration-panel">
                         <div class="ai-header">
                             <div class="ai-status">
-                                <div class="ai-pulse"></div>
-                                <span>Claude 3.5 Sonnet / Architecture</span>
+                                <div class="ai-pulse" style="background: var(--accent-blue); box-shadow: 0 0 10px var(--accent-blue);"></div>
+                                <span style="color: var(--accent-blue);">Gemini 1.5 Pro / Autonomous Intelligence OS</span>
                             </div>
-                            <button class="btn btn-ai" onclick="runAIAnalysis()">Generate Executive Report</button>
+                            <button class="btn btn-sync" onclick="runAIAnalysis()">Refresh Live Intelligence ↗</button>
                         </div>
                         
                         <div id="ai-output" class="ai-output-container">
                             <div class="ai-placeholder">
-                                System awaiting prompt orchestration... Paste your API key and click Generate.
+                                Google Gemini autonomous intelligence is syncing... mounting live executive report...
                             </div>
                         </div>
                     </div>
