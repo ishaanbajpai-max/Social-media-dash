@@ -9,6 +9,7 @@
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.0.0"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
 </head>
 <body>
     <div class="app-layout">
@@ -150,7 +151,7 @@
                     <div class="section-header-block">
                         <div class="section-title">Cross-Platform Telemetry</div>
                         <div class="data-sync-box">
-                            <input type="text" id="url-monthly" value="https://docs.google.com/spreadsheets/d/e/2PACX-1vTGjhKSKwnNuq5rl79bqsQGAP7hLIrKqThe9_K6n1KsFvpo7Gk5VKKyuDmHsR22HFzGv4dZtdsJ5XE9/pub?gid=1049642525&single=true&output=csv" placeholder="Paste Monthly_Data CSV URL...">
+                            <input type="text" id="url-monthly" value="https://docs.google.com/spreadsheets/d/1Sc_1sH_ooIoUeopF2wttlMg6BxFMJWC8/export?format=csv&gid=1049642525" placeholder="Paste Monthly_Data CSV URL...">
                             <button class="btn btn-sync" onclick="fetchTelemetry()">Sync Matrix</button>
                         </div>
                     </div>
@@ -192,7 +193,7 @@
                             Instagram Intelligence
                         </div>
                         <div class="data-sync-box">
-                            <input type="text" id="url-ig" value="https://docs.google.com/spreadsheets/d/e/2PACX-1vTGjhKSKwnNuq5rl79bqsQGAP7hLIrKqThe9_K6n1KsFvpo7Gk5VKKyuDmHsR22HFzGv4dZtdsJ5XE9/pub?gid=173851030&single=true&output=csv" placeholder="Paste IG_Clean CSV URL...">
+                            <input type="text" id="url-ig" value="https://docs.google.com/spreadsheets/d/1Sc_1sH_ooIoUeopF2wttlMg6BxFMJWC8/export?format=csv&gid=173851030" placeholder="Paste IG_Clean CSV URL...">
                             <button class="btn btn-sync" onclick="fetchTelemetry()">Sync Matrix</button>
                         </div>
                     </div>
@@ -222,7 +223,7 @@
                             LinkedIn Intelligence
                         </div>
                         <div class="data-sync-box">
-                            <input type="text" id="url-li" value="https://docs.google.com/spreadsheets/d/e/2PACX-1vTGjhKSKwnNuq5rl79bqsQGAP7hLIrKqThe9_K6n1KsFvpo7Gk5VKKyuDmHsR22HFzGv4dZtdsJ5XE9/pub?gid=192318908&single=true&output=csv" placeholder="Paste LinkedIn_Clean CSV URL...">
+                            <input type="text" id="url-li" value="https://docs.google.com/spreadsheets/d/1Sc_1sH_ooIoUeopF2wttlMg6BxFMJWC8/export?format=csv&gid=192318908" placeholder="Paste LinkedIn_Clean CSV URL...">
                             <button class="btn btn-sync" onclick="fetchTelemetry()">Sync Matrix</button>
                         </div>
                     </div>
@@ -245,7 +246,7 @@
                             YouTube Intelligence
                         </div>
                         <div class="data-sync-box">
-                            <input type="text" id="url-yt" value="https://docs.google.com/spreadsheets/d/e/2PACX-1vTGjhKSKwnNuq5rl79bqsQGAP7hLIrKqThe9_K6n1KsFvpo7Gk5VKKyuDmHsR22HFzGv4dZtdsJ5XE9/pub?gid=1609185187&single=true&output=csv" placeholder="Paste YT_Clean CSV URL...">
+                            <input type="text" id="url-yt" value="https://docs.google.com/spreadsheets/d/1Sc_1sH_ooIoUeopF2wttlMg6BxFMJWC8/export?format=csv&gid=1609185187" placeholder="Paste YT_Clean CSV URL...">
                             <button class="btn btn-sync" onclick="fetchTelemetry()">Sync Matrix</button>
                         </div>
                     </div>
@@ -268,7 +269,10 @@
                                 <div class="ai-pulse" style="background: var(--accent-blue); box-shadow: 0 0 10px var(--accent-blue);"></div>
                                 <span style="color: var(--accent-blue);">Gemini 1.5 Pro / Autonomous Intelligence OS</span>
                             </div>
-                            <button class="btn btn-sync" onclick="runAIAnalysis()">Refresh Live Intelligence ↗</button>
+                            <div style="display: flex; gap: 10px;">
+                                <button class="btn btn-sync" onclick="downloadAIReportPDF()" style="background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255,255,255,0.2);">Download PDF 📥</button>
+                                <button class="btn btn-sync" onclick="runAIAnalysis()">Refresh Live Intelligence ↗</button>
+                            </div>
                         </div>
                         
                         <div id="ai-output" class="ai-output-container">

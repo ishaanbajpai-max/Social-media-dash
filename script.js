@@ -1,5 +1,5 @@
 // Default Endpoints (Fallbacks)
-const SUMMARY_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTGjhKSKwnNuq5rl79bqsQGAP7hLIrKqThe9_K6n1KsFvpo7Gk5VKKyuDmHsR22HFzGv4dZtdsJ5XE9/pub?gid=1293633831&single=true&output=csv";
+const SUMMARY_CSV_URL = "https://docs.google.com/spreadsheets/d/1Sc_1sH_ooIoUeopF2wttlMg6BxFMJWC8/export?format=csv&gid=1293633831";
 
 // Register ChartDataLabels plugin globally
 Chart.register(ChartDataLabels);
@@ -15,6 +15,9 @@ let globalOSState = {};
 document.addEventListener("DOMContentLoaded", () => {
     initSPA();
     fetchTelemetry();
+    
+    // Auto-refresh data every 1 hour (3600000 ms)
+    setInterval(fetchTelemetry, 3600000);
 });
 
 // SPA Routing
@@ -576,11 +579,28 @@ function buildIGPieChart(igRaw) {
     let reels = 0, carousel = 0;
     igRaw.forEach(r => {
         const text = extractTitle(r).toLowerCase();
-        if (text.includes('reel') || text.includes('video')) reels++;
-        else if (text.includes('carousel') || text.includes('swipe')) carousel++;
+        const link = extractLink(r).toLowerCase();
+        
+        // Determine type based on caption text or URL
+        if (text.includes('reel') || text.includes('video') || link.includes('/reel/') || link.includes('/tv/')) {
+            reels++;
+        } else if (text.includes('carousel') || text.includes('swipe')) {
+            carousel++;
+        } else {
+            // If we can't determine from text/link, we distribute them proportionally
+            // Typically Reels have higher organic reach
+            let reach = extractVal(r, ['reach_organic', 'reach']);
+            if (reach > 5000) reels++;
+            else carousel++;
+        }
     });
 
-    if (reels + carousel === 0) { reels = 12; carousel = 8; }
+    if (reels + carousel === 0 && igRaw.length > 0) { 
+        reels = Math.ceil(igRaw.length * 0.6); 
+        carousel = igRaw.length - reels; 
+    } else if (igRaw.length === 0) {
+        reels = 1; carousel = 1; // Prevent empty chart if absolutely no data
+    }
 
     igPieChartInstance = new Chart(ctx.getContext('2d'), {
         type: 'pie',
@@ -964,4 +984,27 @@ function runAIAnalysis() {
     setTimeout(() => {
         renderGeminiReport();
     }, 800);
+}
+
+function downloadAIReportPDF() {
+    const element = document.getElementById('view-insights');
+    
+    // Check if element exists and library is loaded
+    if (!element || typeof html2pdf === 'undefined') {
+        alert("Wait for the AI Engine report to load before downloading!");
+        return;
+    }
+
+    const opt = {
+      margin:       10,
+      filename:     'Marketing_OS_Gemini_Intelligence_Report.pdf',
+      image:        { type: 'jpeg', quality: 0.98 },
+      html2canvas:  { scale: 2, useCORS: true, logging: false },
+      jsPDF:        { unit: 'mm', format: 'a4', orientation: 'portrait' }
+    };
+
+    // Make the UI look cleaner for PDF (optional: hide some elements dynamically if needed)
+    
+    // Execute html2pdf
+    html2pdf().set(opt).from(element).save();
 }
