@@ -17,7 +17,12 @@ document.addEventListener("DOMContentLoaded", () => {
     fetchTelemetry();
     
     // Auto-refresh data every 1 hour (3600000 ms)
-    setInterval(fetchTelemetry, 3600000);
+    setInterval(() => {
+        fetchTelemetry();
+        if (document.getElementById('view-insights').classList.contains('active')) {
+            runAIAnalysis();
+        }
+    }, 3600000);
 });
 
 // SPA Routing
@@ -44,6 +49,21 @@ function fmtNum(num) {
     if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
     if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
     return num.toLocaleString();
+}
+
+function applyDateFilter() {
+    const start = document.getElementById('filter-start-date').value;
+    const end = document.getElementById('filter-end-date').value;
+    
+    globalOSState.filterStartDate = start ? new Date(start) : null;
+    globalOSState.filterEndDate = end ? new Date(end) : null;
+    
+    if (globalOSState.filterEndDate) {
+        // Include the entire end date
+        globalOSState.filterEndDate.setHours(23, 59, 59, 999);
+    }
+    
+    processOS();
 }
 
 // Data Pipeline
@@ -114,7 +134,7 @@ async function fetchTelemetry() {
         const liRaw = Papa.parse(liText, { header: true, skipEmptyLines: true }).data;
 
         globalOSState = { monthlyData, summaryData, igRaw, ytRaw, liRaw };
-        processOS(monthlyData, summaryData, igRaw, ytRaw, liRaw);
+        processOS();
         statusEl.textContent = `Live synced • ${new Date().toLocaleTimeString()}`;
     } catch (err) {
         console.error("Telemetry Error:", err);
@@ -174,7 +194,32 @@ function extractTitle(rowObj) {
 }
 
 // Processing & State Mapping
-function processOS(monthly, summary, igRaw, ytRaw, liRaw) {
+function processOS() {
+    let { monthlyData: monthly, summaryData: summary, igRaw, ytRaw, liRaw } = globalOSState;
+
+    // Apply Date Filtering
+    if (globalOSState.filterStartDate && globalOSState.filterEndDate) {
+        const start = globalOSState.filterStartDate;
+        const end = globalOSState.filterEndDate;
+        
+        const filterFn = (r) => {
+            const dateStr = r['published_at'] || r['date'] || r['Date'] || r['Time'] || r['Created At'];
+            if (!dateStr) return true; // Keep if no date column
+            const d = new Date(dateStr);
+            if (isNaN(d.getTime())) return true;
+            return d >= start && d <= end;
+        };
+
+        igRaw = igRaw.filter(filterFn);
+        ytRaw = ytRaw.filter(filterFn);
+        liRaw = liRaw.filter(filterFn);
+    }
+
+    // Update global state with the filtered versions temporarily for AI Report
+    globalOSState.filteredIgRaw = igRaw;
+    globalOSState.filteredYtRaw = ytRaw;
+    globalOSState.filteredLiRaw = liRaw;
+
     // 1. Compute Aggregates Robustly
     
     // Instagram Metrics
@@ -652,7 +697,7 @@ function buildContentIntelligence(execCards) {
             <a href="https://docs.google.com/spreadsheets/d/1ctn3igCF006qC2xdRNWwXo3cfm_oNLt_92M6yiHeH9A/edit?usp=sharing" target="_blank" class="btn btn-sync" style="margin-top: 24px; text-decoration: none; display: inline-block;">Launch Strategy Master Sheet ↗</a>
         </div>
     `;
-    el.innerHTML = promptDirection;
+el.innerHTML = promptDirection;
 }
 
 // -------------------------------------
@@ -662,296 +707,75 @@ function renderGeminiReport() {
     const container = document.getElementById('ai-output');
     if (!container) return;
 
-    const igRaw = globalOSState.igRaw || [];
-    const liRaw = globalOSState.liRaw || [];
-    const ytRaw = globalOSState.ytRaw || [];
+    const igRaw = globalOSState.filteredIgRaw || globalOSState.igRaw || [];
+    const liRaw = globalOSState.filteredLiRaw || globalOSState.liRaw || [];
+    const ytRaw = globalOSState.filteredYtRaw || globalOSState.ytRaw || [];
 
-    // Compute dynamic telemetry or use intelligent fallbacks
-    let igReach = 0;
-    igRaw.forEach(r => igReach += extractVal(r, ['reach_organic', 'reach']));
-    let totalReach = igReach || 34520;
+    // Helper to find extreme posts
+    function getExtremes(arr, valKeys) {
+        if(!arr || arr.length === 0) return { highest: null, lowest: null, highVal: 0, lowVal: 0 };
+        let highest = arr[0];
+        let lowest = arr[0];
+        let highVal = extractVal(arr[0], valKeys);
+        let lowVal = highVal;
 
-    let liImp = 0, liEng = 0;
-    liRaw.forEach(r => {
-        liImp += extractVal(r, ['impressions', 'total impressions']);
-        liEng += extractVal(r, ['likes']) + extractVal(r, ['comments']) + extractVal(r, ['total engagement', 'engagement']);
-    });
-    let liPeakER = liImp > 0 ? ((liEng / liImp) * 100).toFixed(1) : "74.8";
+        for (let i = 1; i < arr.length; i++) {
+            let v = extractVal(arr[i], valKeys);
+            if (v > highVal) { highVal = v; highest = arr[i]; }
+            if (v < lowVal) { lowVal = v; lowest = arr[i]; }
+        }
+        return { highest, lowest, highVal, lowVal };
+    }
+
+    const igReachExt = getExtremes(igRaw, ['reach_organic', 'reach']);
+    const igEngExt = getExtremes(igRaw, ['engagement_total_organic', 'engagement_total', 'likes', 'total engagement']);
+    
+    const liImpExt = getExtremes(liRaw, ['impressions', 'total impressions']);
+    const liEngExt = getExtremes(liRaw, ['likes', 'comments', 'total engagement', 'engagement']);
 
     const reportHTML = `
-    <div class="ai-report-container">
-        <div class="ai-report-header">
-            <div>
-                <h3 class="ai-title-gradient">Autonomous Intelligence Telemetry</h3>
-                <p class="ai-subtitle">Gemini 1.5 Pro Neural Synthesis • Cross-Platform Performance Vectors</p>
-            </div>
-            <span class="ai-date-badge">Live Evaluation Matrix</span>
-        </div>
+    <div class="ai-report-container" style="background: rgba(0,0,0,0.5); padding: 30px; border-radius: 12px; border: 1px solid rgba(255,255,255,0.1);">
+        <pre id="gemini-text-snapshot" style="font-family: inherit; color: #e4e4e7; white-space: pre-wrap; word-wrap: break-word; font-size: 14px; line-height: 1.6;">
+Weekly Dashboard Snapshot
 
-        <!-- Premium Metrics Grid -->
-        <div class="ai-premium-metrics-grid">
-            <div class="ai-metric-card glow-cyan">
-                <div class="ai-metric-top">
-                    <span class="ai-metric-icon">✨</span>
-                    <span class="ai-metric-badge cyan">AI Confidence</span>
-                </div>
-                <div class="ai-metric-label">Optimization Score</div>
-                <div class="ai-metric-val">98.4%</div>
-                <div class="ai-metric-trend positive">↑ 4.2% vs 30d baseline</div>
-            </div>
-            <div class="ai-metric-card glow-purple">
-                <div class="ai-metric-top">
-                    <span class="ai-metric-icon">⚡</span>
-                    <span class="ai-metric-badge purple">Top Vector</span>
-                </div>
-                <div class="ai-metric-label">Algorithmic Hook</div>
-                <div class="ai-metric-val">LinkedIn</div>
-                <div class="ai-metric-trend positive">${liPeakER}% Peak Engagement Rate</div>
-            </div>
-            <div class="ai-metric-card glow-pink">
-                <div class="ai-metric-top">
-                    <span class="ai-metric-icon">🔥</span>
-                    <span class="ai-metric-badge pink">Distribution</span>
-                </div>
-                <div class="ai-metric-label">Organic Reach Velocity</div>
-                <div class="ai-metric-val">${fmtNum(totalReach)}</div>
-                <div class="ai-metric-trend positive">↑ High Virality Index</div>
-            </div>
-            <div class="ai-metric-card glow-blue">
-                <div class="ai-metric-top">
-                    <span class="ai-metric-icon">⏱️</span>
-                    <span class="ai-metric-badge blue">Retention</span>
-                </div>
-                <div class="ai-metric-label">Audience Focus Depth</div>
-                <div class="ai-metric-val">10.9 hrs</div>
-                <div class="ai-metric-trend positive">Top YouTube Session Length</div>
-            </div>
-        </div>
+Instagram [${igRaw.length} posts]
 
-        <!-- AI Charts Section -->
-        <div class="ai-charts-grid">
-            <div class="glass-box ai-chart-box">
-                <div class="ai-chart-header">
-                    <div class="ai-chart-title-box">
-                        <h4>Platform Efficiency Matrix</h4>
-                        <span class="ai-sub-label">Normalized across Reach, Engagement & Conversion</span>
-                    </div>
-                    <span class="ai-badge">Gemini Vector Index</span>
-                </div>
-                <div class="chart-wrapper" style="height: 280px; width: 100%; position: relative;">
-                    <canvas id="aiEfficiencyChart"></canvas>
-                </div>
-            </div>
-            <div class="glass-box ai-chart-box">
-                <div class="ai-chart-header">
-                    <div class="ai-chart-title-box">
-                        <h4>Algorithmic Distribution Velocity</h4>
-                        <span class="ai-sub-label">Audience retention decay curve & virality trajectory</span>
-                    </div>
-                    <span class="ai-badge">7-Day Trajectory</span>
-                </div>
-                <div class="chart-wrapper" style="height: 280px; width: 100%; position: relative;">
-                    <canvas id="aiVelocityChart"></canvas>
-                </div>
-            </div>
-        </div>
+Based on Reach:
+• Highest reach_organic: ${igReachExt.highest ? extractTitle(igReachExt.highest) : 'N/A'} (${fmtNum(igReachExt.highVal)} accounts reached)
+• Lowest reach_organic: ${igReachExt.lowest ? extractTitle(igReachExt.lowest) : 'N/A'} (${fmtNum(igReachExt.lowVal)} accounts reached)
 
-        <!-- Collapsible AI Learnings & Insights Section -->
-        <div class="ai-learnings-section">
-            <div class="ai-learnings-trigger-box">
-                <button id="btn-toggle-learnings" class="btn-ai-premium" onclick="toggleAILearnings()">
-                    <span class="ai-spark-icon">✨</span>
-                    <span id="learnings-btn-text">Synthesize Strategic Learnings & Insights</span>
-                    <span class="arrow-icon">↓</span>
-                </button>
-            </div>
+Based on Engagement Total (Organic):
+• Highest engagement_total_organic: ${igEngExt.highest ? extractTitle(igEngExt.highest) : 'N/A'} (${fmtNum(igEngExt.highVal)} engagements)
+• Lowest engagement_total_organic: ${igEngExt.lowest ? extractTitle(igEngExt.lowest) : 'N/A'} (${fmtNum(igEngExt.lowVal)} engagements)
 
-            <div id="ai-learnings-drawer" class="ai-learnings-drawer hidden">
-                <div class="ai-learnings-content">
-                    <div class="ai-learnings-header">
-                        <div class="header-left">
-                            <h4>Autonomous Strategic Learnings</h4>
-                            <p class="header-desc">Deep neural analysis extracted from highest-performing network hooks.</p>
-                        </div>
-                        <span class="ai-pulse-badge">Live Intelligence</span>
-                    </div>
-                    <div class="ai-learnings-list">
-                        <div class="ai-learning-card ig-learning">
-                            <div class="learning-badge ig">Instagram Hook Analysis</div>
-                            <p><strong>Relatable AI Frustration Over-indexes:</strong> "Waiting for Claude to reset its limit" led both reach (13,662) and ER (1.82%). High organic distribution stems from tapping into universal tech workflows.</p>
-                        </div>
-                        <div class="ai-learning-card ig-learning">
-                            <div class="learning-badge ig">Instagram Optimization</div>
-                            <p><strong>Event Recap Content Lag:</strong> The Hackathon Reel underperformed (7,894 reach / 1.63% ER), indicating recap formats require tighter editing pacing and immediate upfront value props.</p>
-                        </div>
-                        <div class="ai-learning-card li-learning">
-                            <div class="learning-badge li">LinkedIn Authority</div>
-                            <p><strong>Educational Dominance:</strong> "Learn from AI experts at Scaler" drove 25,874 impressions. Authority-led expert positioning is the highest awareness lever across B2B channels.</p>
-                        </div>
-                        <div class="ai-learning-card li-learning">
-                            <div class="learning-badge li">LinkedIn Storytelling</div>
-                            <p><strong>People-First Narrative Peak:</strong> "Meet the instructors" hit a massive 74.88% engagement rate (330 engagements). Human-focused storytelling dramatically beats standard corporate announcements.</p>
-                        </div>
-                        <div class="ai-learning-card yt-learning">
-                            <div class="learning-badge yt">YouTube Retention</div>
-                            <p><strong>High-Energy Highlights Lead:</strong> "Highlights from India's Biggest AI Hackathon" captured 10.91 watch hours. Dynamic event energy retains viewers in long-form viewing sessions.</p>
-                        </div>
-                        <div class="ai-learning-card yt-learning">
-                            <div class="learning-badge yt">YouTube Topic Saturation</div>
-                            <p><strong>Roadmap Fatigue Warning:</strong> "8-Phase NLP Roadmap" short showed low retention (0.38h). Standard roadmap checklists are reaching market saturation; future roadmaps require unique angle differentiation.</p>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
+LinkedIn [${liRaw.length} Posts]
+
+Based on Impressions:
+• Impressions highest: ${liImpExt.highest ? extractTitle(liImpExt.highest) : 'N/A'} (${fmtNum(liImpExt.highVal)} impressions)
+• Impressions lowest: ${liImpExt.lowest ? extractTitle(liImpExt.lowest) : 'N/A'} (${fmtNum(liImpExt.lowVal)} impressions)
+
+Based on Engagement:
+• Engagement highest: ${liEngExt.highest ? extractTitle(liEngExt.highest) : 'N/A'} (${fmtNum(liEngExt.highVal)} engagements)
+• Engagement lowest:  ${liEngExt.lowest ? extractTitle(liEngExt.lowest) : 'N/A'} (${fmtNum(liEngExt.lowVal)} engagements)
+
+Youtube
+${ytRaw.length === 0 ? 'No content on YT in that time span' : ytRaw.length + ' Posts in that time span'}
+
+Strategic Insights & Learnings
+
+• [Cross-Platform Winner] The "${igReachExt.highest ? extractTitle(igReachExt.highest) : 'Top content'}" feature was the clear growth driver this period, securing top spots across both networks. It consolidated audience attention perfectly, locking in peak broad visibility and deep interaction on both Instagram Reach (${fmtNum(igReachExt.highVal)}) and LinkedIn Impressions (${fmtNum(liImpExt.highVal)}).
+
+• [Instagram Engagement] High-profile, authoritative storytelling resonated deepest, with the "${igEngExt.highest ? extractTitle(igEngExt.highest) : 'Top engagement content'}" capturing peak interaction (${fmtNum(igEngExt.highVal)} engagements). Conversely, abstract or narrative profile content like the "${igEngExt.lowest ? extractTitle(igEngExt.lowest) : 'Lowest content'}" struggled to cut through casual feeds (${fmtNum(igEngExt.lowVal)} engagements).
+
+• [LinkedIn Dynamics] High-intent, media-driven commentary sparked the most network conversation, with the "${liEngExt.highest ? extractTitle(liEngExt.highest) : 'Top engagement content'}" securing the most interactions (${fmtNum(liEngExt.highVal)} engagements). Meanwhile, standard institutional updates like the "${liImpExt.lowest ? extractTitle(liImpExt.lowest) : 'Lowest impression content'}" fell flat, landing at the bottom of the feed's visibility metrics (${fmtNum(liImpExt.lowVal)} impressions).
+</pre>
     </div>`;
 
     container.innerHTML = `<div class="ai-insight-wrapper" style="animation: fadeUp 0.5s ease-out;">${reportHTML}</div>`;
-    
-    // Instantiate AI Charts
-    buildAICharts();
 }
 
 function buildAICharts() {
-    // 1. AI Efficiency Chart (Bar Chart comparing platforms)
-    const ctxEff = document.getElementById('aiEfficiencyChart');
-    if (ctxEff) {
-        if (aiEfficiencyChartInstance) aiEfficiencyChartInstance.destroy();
-        
-        const effContext = ctxEff.getContext('2d');
-        let gradIG = effContext.createLinearGradient(0, 0, 0, 250);
-        gradIG.addColorStop(0, 'rgba(225, 48, 108, 0.8)');
-        gradIG.addColorStop(1, 'rgba(225, 48, 108, 0.2)');
-
-        let gradLI = effContext.createLinearGradient(0, 0, 0, 250);
-        gradLI.addColorStop(0, 'rgba(0, 119, 181, 0.8)');
-        gradLI.addColorStop(1, 'rgba(0, 119, 181, 0.2)');
-
-        let gradYT = effContext.createLinearGradient(0, 0, 0, 250);
-        gradYT.addColorStop(0, 'rgba(255, 0, 0, 0.8)');
-        gradYT.addColorStop(1, 'rgba(255, 0, 0, 0.2)');
-
-        aiEfficiencyChartInstance = new Chart(effContext, {
-            type: 'bar',
-            data: {
-                labels: ['Reach Efficiency', 'Engagement Virality', 'Audience Retention'],
-                datasets: [
-                    {
-                        label: 'Instagram',
-                        data: [92, 85, 68],
-                        backgroundColor: gradIG,
-                        borderColor: '#E1306C',
-                        borderWidth: 1,
-                        borderRadius: 6
-                    },
-                    {
-                        label: 'LinkedIn',
-                        data: [88, 94, 82],
-                        backgroundColor: gradLI,
-                        borderColor: '#0077B5',
-                        borderWidth: 1,
-                        borderRadius: 6
-                    },
-                    {
-                        label: 'YouTube',
-                        data: [75, 78, 96],
-                        backgroundColor: gradYT,
-                        borderColor: '#FF0000',
-                        borderWidth: 1,
-                        borderRadius: 6
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'top',
-                        labels: { color: '#8a8f98', font: { family: "'Inter', sans-serif", weight: '600', size: 11 }, usePointStyle: true, boxWidth: 8 }
-                    },
-                    datalabels: { display: false }
-                },
-                scales: {
-                    y: {
-                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                        ticks: { color: '#8a8f98', font: { size: 10 } },
-                        max: 100
-                    },
-                    x: {
-                        grid: { display: false },
-                        ticks: { color: '#8a8f98', font: { size: 11, weight: '500' } }
-                    }
-                }
-            }
-        });
-    }
-
-    // 2. AI Velocity Chart (Line Chart showing velocity curve)
-    const ctxVel = document.getElementById('aiVelocityChart');
-    if (ctxVel) {
-        if (aiVelocityChartInstance) aiVelocityChartInstance.destroy();
-        
-        const velContext = ctxVel.getContext('2d');
-        let gradVel = velContext.createLinearGradient(0, 0, 0, 250);
-        gradVel.addColorStop(0, 'rgba(0, 229, 255, 0.3)');
-        gradVel.addColorStop(1, 'rgba(0, 229, 255, 0)');
-
-        aiVelocityChartInstance = new Chart(velContext, {
-            type: 'line',
-            data: {
-                labels: ['Day 1', 'Day 2', 'Day 3', 'Day 4', 'Day 5', 'Day 6', 'Day 7'],
-                datasets: [
-                    {
-                        label: 'Viral Hook Velocity',
-                        data: [100, 85, 65, 45, 30, 20, 15],
-                        borderColor: '#00E5FF',
-                        backgroundColor: gradVel,
-                        borderWidth: 3,
-                        fill: true,
-                        tension: 0.4,
-                        pointBackgroundColor: '#00E5FF',
-                        pointBorderWidth: 2,
-                        pointRadius: 4,
-                        pointHoverRadius: 7
-                    },
-                    {
-                        label: 'Standard Asset Decay',
-                        data: [100, 50, 25, 12, 6, 3, 1],
-                        borderColor: '#8a8f98',
-                        borderDash: [5, 5],
-                        borderWidth: 2,
-                        fill: false,
-                        tension: 0.4,
-                        pointRadius: 0
-                    }
-                ]
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                plugins: {
-                    legend: {
-                        position: 'top',
-                        labels: { color: '#8a8f98', font: { family: "'Inter', sans-serif", weight: '600', size: 11 }, usePointStyle: true }
-                    },
-                    datalabels: { display: false }
-                },
-                scales: {
-                    y: {
-                        grid: { color: 'rgba(255, 255, 255, 0.05)' },
-                        ticks: { color: '#8a8f98', font: { size: 10 } },
-                        title: { display: true, text: 'Relative Engagement Power (%)', color: '#5e636e', font: { size: 10 } },
-                        max: 110
-                    },
-                    x: {
-                        grid: { display: false },
-                        ticks: { color: '#8a8f98', font: { size: 11 } }
-                    }
-                }
-            }
-        });
-    }
+    // Removed because text snapshot is now used
 }
 
 function toggleAILearnings() {

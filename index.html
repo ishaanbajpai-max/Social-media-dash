@@ -65,6 +65,15 @@
             
             <!-- GLOBAL KPI RIBBON -->
             <header class="top-ribbon">
+                <div class="kpi-block" style="display: flex; flex-direction: column; gap: 6px; border-right: 1px solid rgba(255,255,255,0.05); padding-right: 20px;">
+                    <span class="kpi-label" style="margin-bottom: 0;">Date Filter</span>
+                    <div style="display: flex; gap: 8px; align-items: center;">
+                        <input type="date" id="filter-start-date" class="url-input" style="width: auto; padding: 4px 8px; font-size: 12px; height: 26px;">
+                        <span style="color: var(--text-muted); font-size: 12px;">to</span>
+                        <input type="date" id="filter-end-date" class="url-input" style="width: auto; padding: 4px 8px; font-size: 12px; height: 26px;">
+                        <button class="btn btn-sync" onclick="applyDateFilter()" style="padding: 4px 12px; font-size: 11px; height: 26px;">Apply</button>
+                    </div>
+                </div>
                 <div class="kpi-block">
                     <span class="kpi-label">Total Engagement</span>
                     <div class="kpi-val" id="glb-eng">--</div>
