@@ -88,10 +88,10 @@ async function fetchTelemetry() {
                 throw new Error("Direct fetch non-200");
             } catch (e) {
                 try {
-                    const proxy1 = "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(cacheBustUrl);
+                    const proxy1 = "https://corsproxy.org/?" + encodeURIComponent(cacheBustUrl);
                     const res1 = await fetch(proxy1);
                     if (res1.ok) return await res1.text();
-                    throw new Error("CodeTabs proxy failed");
+                    throw new Error("CorsProxy.org failed");
                 } catch (e2) {
                     try {
                         const proxy2 = "https://api.allorigins.win/raw?url=" + encodeURIComponent(cacheBustUrl);
@@ -99,7 +99,7 @@ async function fetchTelemetry() {
                         if (res2.ok) return await res2.text();
                         throw new Error("AllOrigins proxy failed");
                     } catch (e3) {
-                        const proxy3 = "https://corsproxy.io/?" + encodeURIComponent(cacheBustUrl);
+                        const proxy3 = "https://api.codetabs.com/v1/proxy?quest=" + encodeURIComponent(cacheBustUrl);
                         const res3 = await fetch(proxy3);
                         if (res3.ok) return await res3.text();
                         throw new Error("All telemetry proxies failed");
