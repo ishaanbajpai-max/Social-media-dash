@@ -602,7 +602,7 @@ function buildCrossPieChart(igLen, liLen, ytLen) {
         options: {
             responsive: true, maintainAspectRatio: false,
             plugins: {
-                legend: { position: 'bottom', labels: { color: '#fff', padding: 20 } },
+                legend: { position: 'bottom', labels: { color: '#111827', padding: 20 } },
                 datalabels: {
                     color: '#fff',
                     font: { weight: 'bold', size: 16 },
@@ -662,7 +662,7 @@ function buildIGPieChart(igRaw) {
             responsive: true, maintainAspectRatio: false,
             elements: { arc: { shadowOffsetX: 4, shadowOffsetY: 6, shadowBlur: 10, shadowColor: 'rgba(0,0,0,0.5)' } },
             plugins: {
-                legend: { position: 'bottom', labels: { color: '#fff', padding: 20 } },
+                legend: { position: 'bottom', labels: { color: '#111827', padding: 20 } },
                 datalabels: {
                     color: '#fff',
                     font: { weight: 'bold', size: 18 },
@@ -683,12 +683,12 @@ function buildContentIntelligence(execCards) {
             <p style="margin-top: 12px; font-size: 14px;">Based on the highest velocity assets currently performing across the network matrix, the Content Engine suggests the following immediate actions:</p>
             
             <div style="margin-top: 20px; display: flex; flex-direction: column; gap: 16px;">
-                <div style="background: rgba(255,255,255,0.05); padding: 16px; border-radius: 8px;">
-                    <strong style="color: #fff;">1. Pivot to Video Storytelling:</strong> <br>
+                <div style="background: rgba(0,0,0,0.05); padding: 16px; border-radius: 8px;">
+                    <strong style="color: var(--text-primary);">1. Pivot to Video Storytelling:</strong> <br>
                     Both Instagram and YouTube matrices are over-indexing on narrative-driven video. Duplicate the hook from the YT Max Watch asset and map it to a 60-second IG Reel template.
                 </div>
-                <div style="background: rgba(255,255,255,0.05); padding: 16px; border-radius: 8px;">
-                    <strong style="color: #fff;">2. LinkedIn Text Density:</strong> <br>
+                <div style="background: rgba(0,0,0,0.05); padding: 16px; border-radius: 8px;">
+                    <strong style="color: var(--text-primary);">2. LinkedIn Text Density:</strong> <br>
                     Peak impression formats on LinkedIn are currently stripping out external links. Double down on raw text thought leadership to maximize the algorithmic impression cap.
                 </div>
             </div>

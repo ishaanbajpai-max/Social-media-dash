@@ -1,16 +1,16 @@
 :root {
-    /* Linear/SaaS Dark Theme */
-    --bg-base: #000000;
-    --bg-surface: #0a0a0c;
-    --bg-surface-hover: #121216;
-    --bg-glass: rgba(255, 255, 255, 0.03);
+    /* Linear/SaaS Light Theme */
+    --bg-base: #ffffff;
+    --bg-surface: #f9fafb;
+    --bg-surface-hover: #f3f4f6;
+    --bg-glass: rgba(0, 0, 0, 0.03);
     
-    --border-subtle: rgba(255, 255, 255, 0.08);
+    --border-subtle: rgba(0, 0, 0, 0.08);
     --border-glow: rgba(0, 229, 255, 0.3);
     
-    --text-primary: #ffffff;
-    --text-secondary: #8a8f98;
-    --text-muted: #5e636e;
+    --text-primary: #111827;
+    --text-secondary: #4b5563;
+    --text-muted: #9ca3af;
     
     --accent-blue: #00E5FF;
     --accent-purple: #9D4EDD;
